@@ -1,0 +1,1106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NEXUS-9 // IMAGE PROCESSOR — 2049</title>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&family=Orbitron:wght@400;700;900&family=Rajdhani:wght@300;400;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+  :root {
+    --amber: #f5a623;
+    --amber-dim: #a06910;
+    --amber-glow: rgba(245,166,35,0.15);
+    --cyan: #00e5ff;
+    --red: #ff3b30;
+    --green: #30d158;
+    --bg: #030303;
+    --bg2: #070707;
+    --text-dim: #3a3a3a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--amber);
+    font-family: 'Share Tech Mono', monospace;
+    min-height: 100vh;
+    cursor: crosshair;
+    overflow-x: hidden;
+  }
+
+  /* SCAN LINES */
+  body::after {
+    content: '';
+    position: fixed; inset: 0;
+    background: repeating-linear-gradient(0deg, transparent, transparent 2px, rgba(0,0,0,0.07) 2px, rgba(0,0,0,0.07) 4px);
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* GRAIN */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -50%; left: -50%;
+    width: 200%; height: 200%;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.05'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 9998;
+    opacity: 0.25;
+    animation: grain 0.4s steps(1) infinite;
+  }
+
+  @keyframes grain {
+    0%   { transform: translate(0,0); }
+    25%  { transform: translate(-4%,-3%); }
+    50%  { transform: translate(3%,2%); }
+    75%  { transform: translate(-2%,4%); }
+    100% { transform: translate(4%,-1%); }
+  }
+
+  canvas#rain {
+    position: fixed; inset: 0;
+    width: 100%; height: 100%;
+    z-index: 0;
+    pointer-events: none;
+    opacity: 0.12;
+  }
+
+  /* ─── LAYOUT ─── */
+  .app {
+    position: relative;
+    z-index: 1;
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 2rem 2rem 4rem;
+  }
+
+  /* ─── HEADER ─── */
+  header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    padding: 2rem 0 3rem;
+    border-bottom: 1px solid rgba(245,166,35,0.1);
+    margin-bottom: 3.5rem;
+  }
+
+  .logo-block .logo {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: 1.4rem;
+    letter-spacing: 0.2em;
+    text-shadow: 0 0 30px rgba(245,166,35,0.6);
+  }
+
+  .logo-block .sub {
+    font-size: 0.55rem;
+    letter-spacing: 0.4em;
+    color: var(--cyan);
+    margin-top: 0.4rem;
+    display: block;
+  }
+
+  .header-meta {
+    text-align: right;
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    color: var(--text-dim);
+    line-height: 2;
+  }
+
+  .header-meta .live {
+    color: var(--green);
+  }
+
+  .header-meta .live::before {
+    content: '';
+    display: inline-block;
+    width: 5px; height: 5px;
+    background: var(--green);
+    border-radius: 50%;
+    margin-right: 0.4rem;
+    box-shadow: 0 0 6px var(--green);
+    animation: pulse 1.5s infinite;
+  }
+
+  @keyframes pulse { 50% { opacity: 0.2; } }
+
+  /* ─── TITLE AREA ─── */
+  .page-title {
+    margin-bottom: 3rem;
+  }
+
+  .page-title .eyebrow {
+    font-size: 0.6rem;
+    letter-spacing: 0.35em;
+    color: var(--cyan);
+    text-transform: uppercase;
+    margin-bottom: 1rem;
+    display: block;
+  }
+
+  .page-title h1 {
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 900;
+    font-size: clamp(1.8rem, 5vw, 3.5rem);
+    line-height: 1;
+    letter-spacing: 0.05em;
+    text-shadow: 0 0 50px rgba(245,166,35,0.4);
+  }
+
+  .page-title h1 span {
+    color: transparent;
+    -webkit-text-stroke: 1.5px var(--amber);
+  }
+
+  .page-title .desc {
+    margin-top: 1.2rem;
+    font-family: 'Rajdhani', sans-serif;
+    font-weight: 300;
+    font-size: 1rem;
+    color: rgba(245,166,35,0.4);
+    letter-spacing: 0.08em;
+    border-left: 2px solid var(--amber-dim);
+    padding-left: 1rem;
+  }
+
+  /* ─── STEP INDICATORS ─── */
+  .steps {
+    display: flex;
+    gap: 0;
+    margin-bottom: 2.5rem;
+    border: 1px solid rgba(245,166,35,0.1);
+  }
+
+  .step {
+    flex: 1;
+    padding: 1rem 1.5rem;
+    border-right: 1px solid rgba(245,166,35,0.1);
+    transition: background 0.3s;
+  }
+
+  .step:last-child { border-right: none; }
+
+  .step.active {
+    background: rgba(245,166,35,0.05);
+    border-top: 2px solid var(--amber);
+    margin-top: -1px;
+  }
+
+  .step.done {
+    background: rgba(48,209,88,0.04);
+    border-top: 2px solid var(--green);
+    margin-top: -1px;
+  }
+
+  .step-num {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.6rem;
+    color: var(--text-dim);
+    letter-spacing: 0.2em;
+    display: block;
+    margin-bottom: 0.3rem;
+  }
+
+  .step.active .step-num { color: var(--cyan); }
+  .step.done .step-num { color: var(--green); }
+
+  .step-label {
+    font-size: 0.7rem;
+    letter-spacing: 0.15em;
+    color: var(--text-dim);
+  }
+
+  .step.active .step-label { color: var(--amber); }
+  .step.done .step-label { color: var(--green); }
+
+  /* ─── DROPZONE ─── */
+  .dropzone {
+    border: 1px dashed rgba(245,166,35,0.25);
+    background: var(--bg2);
+    padding: 4rem 2rem;
+    text-align: center;
+    position: relative;
+    transition: all 0.3s;
+    cursor: pointer;
+    overflow: hidden;
+  }
+
+  .dropzone::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: radial-gradient(ellipse at center, rgba(245,166,35,0.03) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .dropzone.drag-over {
+    border-color: var(--amber);
+    background: rgba(245,166,35,0.06);
+    box-shadow: 0 0 40px rgba(245,166,35,0.1), inset 0 0 40px rgba(245,166,35,0.03);
+  }
+
+  .drop-icon {
+    font-size: 3.5rem;
+    display: block;
+    margin-bottom: 1.5rem;
+    filter: sepia(1) saturate(3) hue-rotate(5deg) brightness(0.8);
+    animation: float 3s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-8px); }
+  }
+
+  .drop-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.15em;
+    margin-bottom: 0.7rem;
+  }
+
+  .drop-subtitle {
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    color: var(--text-dim);
+    margin-bottom: 2rem;
+  }
+
+  .drop-btn {
+    display: inline-block;
+    padding: 0.8rem 2rem;
+    background: transparent;
+    color: var(--amber);
+    border: 1px solid rgba(245,166,35,0.35);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.7rem;
+    letter-spacing: 0.2em;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.3s;
+    clip-path: polygon(0 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 10px 100%, 0 calc(100% - 10px));
+  }
+
+  .drop-btn:hover {
+    background: rgba(245,166,35,0.08);
+    border-color: var(--amber);
+    box-shadow: 0 0 20px rgba(245,166,35,0.15);
+  }
+
+  .drop-formats {
+    margin-top: 1.5rem;
+    font-size: 0.55rem;
+    letter-spacing: 0.25em;
+    color: var(--text-dim);
+  }
+
+  #file-input { display: none; }
+
+  /* ─── PREVIEW GRID ─── */
+  #preview-section { display: none; }
+
+  .preview-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin: 2.5rem 0 1.5rem;
+    padding-bottom: 1rem;
+    border-bottom: 1px solid rgba(245,166,35,0.1);
+  }
+
+  .preview-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+  }
+
+  .preview-count {
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    color: var(--cyan);
+    border: 1px solid rgba(0,229,255,0.2);
+    padding: 0.3rem 0.8rem;
+  }
+
+  .preview-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(160px, 1fr));
+    gap: 2px;
+    margin-bottom: 2rem;
+  }
+
+  .preview-item {
+    position: relative;
+    background: var(--bg2);
+    border: 1px solid rgba(245,166,35,0.08);
+    overflow: hidden;
+    aspect-ratio: 3/4;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+
+  .preview-item:hover { border-color: rgba(245,166,35,0.3); }
+
+  .preview-item img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+    filter: sepia(0.15) brightness(0.9);
+    transition: filter 0.3s;
+  }
+
+  .preview-item:hover img { filter: sepia(0) brightness(1); }
+
+  .preview-item .remove-btn {
+    position: absolute;
+    top: 6px; right: 6px;
+    width: 24px; height: 24px;
+    background: rgba(255,59,48,0.85);
+    color: #fff;
+    border: none;
+    font-size: 0.7rem;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .preview-item:hover .remove-btn { opacity: 1; }
+
+  .preview-item .img-num {
+    position: absolute;
+    bottom: 0; left: 0; right: 0;
+    background: rgba(0,0,0,0.7);
+    font-size: 0.55rem;
+    letter-spacing: 0.15em;
+    color: var(--amber-dim);
+    padding: 0.3rem 0.5rem;
+    text-align: center;
+  }
+
+  /* ADD MORE */
+  .add-more-btn {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    background: transparent;
+    border: 1px dashed rgba(245,166,35,0.15);
+    color: var(--text-dim);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    cursor: pointer;
+    aspect-ratio: 3/4;
+    transition: all 0.3s;
+    text-transform: uppercase;
+  }
+
+  .add-more-btn:hover {
+    border-color: rgba(245,166,35,0.3);
+    color: var(--amber);
+  }
+
+  .add-more-btn .plus { font-size: 2rem; color: var(--amber-dim); }
+
+  /* ─── OPTIONS ─── */
+  .options-panel {
+    background: var(--bg2);
+    border: 1px solid rgba(245,166,35,0.1);
+    padding: 2rem;
+    margin-bottom: 2rem;
+  }
+
+  .options-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 0.7rem;
+    letter-spacing: 0.25em;
+    margin-bottom: 1.5rem;
+    color: var(--amber-dim);
+    display: flex;
+    align-items: center;
+    gap: 0.8rem;
+  }
+
+  .options-title::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(245,166,35,0.1);
+  }
+
+  .options-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.5rem;
+  }
+
+  .option-group label {
+    display: block;
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 0.6rem;
+  }
+
+  .option-group select,
+  .option-group input[type="text"] {
+    width: 100%;
+    background: #0a0a0a;
+    border: 1px solid rgba(245,166,35,0.15);
+    color: var(--amber);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.75rem;
+    padding: 0.6rem 0.8rem;
+    outline: none;
+    cursor: pointer;
+    appearance: none;
+    transition: border-color 0.3s;
+  }
+
+  .option-group select:focus,
+  .option-group input:focus {
+    border-color: rgba(245,166,35,0.4);
+    box-shadow: 0 0 10px rgba(245,166,35,0.05);
+  }
+
+  .option-group select option { background: #0a0a0a; }
+
+  /* TOGGLE */
+  .toggle-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 1rem;
+  }
+
+  .toggle-label {
+    font-size: 0.6rem;
+    letter-spacing: 0.15em;
+    color: var(--text-dim);
+    text-transform: uppercase;
+  }
+
+  .toggle {
+    width: 40px; height: 20px;
+    background: rgba(245,166,35,0.1);
+    border: 1px solid rgba(245,166,35,0.2);
+    border-radius: 10px;
+    position: relative;
+    cursor: pointer;
+    transition: all 0.3s;
+  }
+
+  .toggle.on {
+    background: rgba(245,166,35,0.2);
+    border-color: var(--amber);
+    box-shadow: 0 0 10px rgba(245,166,35,0.2);
+  }
+
+  .toggle-knob {
+    width: 14px; height: 14px;
+    background: var(--text-dim);
+    border-radius: 50%;
+    position: absolute;
+    top: 2px; left: 3px;
+    transition: all 0.3s;
+  }
+
+  .toggle.on .toggle-knob {
+    left: 21px;
+    background: var(--amber);
+    box-shadow: 0 0 8px var(--amber);
+  }
+
+  /* ─── CONVERT BUTTON ─── */
+  .convert-btn {
+    width: 100%;
+    padding: 1.3rem;
+    background: var(--amber);
+    color: #000;
+    border: none;
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 700;
+    font-size: 0.85rem;
+    letter-spacing: 0.3em;
+    text-transform: uppercase;
+    cursor: pointer;
+    transition: all 0.3s;
+    clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 16px, 100% 100%, 16px 100%, 0 calc(100% - 16px));
+    position: relative;
+    overflow: hidden;
+  }
+
+  .convert-btn::before {
+    content: '';
+    position: absolute;
+    top: 0; left: -100%;
+    width: 100%; height: 100%;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.3), transparent);
+    transition: left 0.5s;
+  }
+
+  .convert-btn:hover::before { left: 100%; }
+
+  .convert-btn:hover {
+    background: #fff;
+    box-shadow: 0 0 40px rgba(245,166,35,0.6), 0 0 80px rgba(245,166,35,0.2);
+  }
+
+  .convert-btn:disabled {
+    background: var(--text-dim);
+    cursor: not-allowed;
+    box-shadow: none;
+  }
+
+  .convert-btn:disabled::before { display: none; }
+
+  /* ─── PROGRESS ─── */
+  #progress-section { display: none; margin-top: 2rem; }
+
+  .progress-box {
+    background: var(--bg2);
+    border: 1px solid rgba(245,166,35,0.15);
+    padding: 1.5rem 2rem;
+  }
+
+  .progress-label {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.6rem;
+    letter-spacing: 0.2em;
+    color: var(--amber-dim);
+    margin-bottom: 0.8rem;
+  }
+
+  .progress-bar-bg {
+    height: 4px;
+    background: rgba(245,166,35,0.08);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .progress-bar-fill {
+    height: 100%;
+    background: linear-gradient(to right, var(--amber-dim), var(--amber));
+    box-shadow: 0 0 10px var(--amber);
+    width: 0%;
+    transition: width 0.3s;
+  }
+
+  .progress-log {
+    margin-top: 1rem;
+    font-size: 0.6rem;
+    color: var(--text-dim);
+    letter-spacing: 0.1em;
+    line-height: 2;
+    max-height: 80px;
+    overflow-y: auto;
+  }
+
+  .log-line { display: block; }
+  .log-line.ok { color: var(--green); }
+  .log-line.info { color: var(--cyan); }
+
+  /* ─── SUCCESS ─── */
+  #success-section { display: none; margin-top: 2rem; }
+
+  .success-box {
+    background: rgba(48,209,88,0.04);
+    border: 1px solid rgba(48,209,88,0.2);
+    padding: 2.5rem;
+    text-align: center;
+  }
+
+  .success-icon {
+    font-size: 3rem;
+    display: block;
+    margin-bottom: 1rem;
+    animation: successPop 0.5s cubic-bezier(0.34,1.56,0.64,1);
+  }
+
+  @keyframes successPop {
+    from { transform: scale(0); opacity: 0; }
+    to { transform: scale(1); opacity: 1; }
+  }
+
+  .success-title {
+    font-family: 'Orbitron', sans-serif;
+    font-size: 1rem;
+    font-weight: 700;
+    letter-spacing: 0.2em;
+    color: var(--green);
+    margin-bottom: 0.5rem;
+    text-shadow: 0 0 20px rgba(48,209,88,0.4);
+  }
+
+  .success-sub {
+    font-size: 0.65rem;
+    letter-spacing: 0.15em;
+    color: rgba(48,209,88,0.5);
+    margin-bottom: 2rem;
+  }
+
+  .dl-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.8rem;
+    padding: 1rem 2.5rem;
+    background: var(--green);
+    color: #000;
+    text-decoration: none;
+    font-family: 'Orbitron', sans-serif;
+    font-weight: 700;
+    font-size: 0.75rem;
+    letter-spacing: 0.2em;
+    transition: all 0.3s;
+    clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 12px 100%, 0 calc(100% - 12px));
+  }
+
+  .dl-btn:hover {
+    background: #fff;
+    box-shadow: 0 0 30px rgba(48,209,88,0.5);
+  }
+
+  .reset-btn {
+    display: block;
+    margin: 1rem auto 0;
+    background: transparent;
+    border: 1px solid rgba(245,166,35,0.2);
+    color: var(--amber-dim);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 0.65rem;
+    letter-spacing: 0.2em;
+    padding: 0.6rem 1.5rem;
+    cursor: pointer;
+    text-transform: uppercase;
+    transition: all 0.3s;
+  }
+
+  .reset-btn:hover { border-color: var(--amber); color: var(--amber); }
+
+  /* ─── FOOTER ─── */
+  footer {
+    margin-top: 4rem;
+    padding-top: 2rem;
+    border-top: 1px solid rgba(245,166,35,0.08);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 0.55rem;
+    letter-spacing: 0.15em;
+    color: var(--text-dim);
+  }
+
+  .azure-tag {
+    color: #0078d4;
+    text-shadow: 0 0 8px rgba(0,120,212,0.4);
+  }
+
+  @media (max-width: 600px) {
+    .steps { flex-wrap: wrap; }
+    .step { min-width: 50%; border-bottom: 1px solid rgba(245,166,35,0.1); }
+    .options-grid { grid-template-columns: 1fr; }
+    footer { flex-direction: column; gap: 0.5rem; }
+  }
+</style>
+</head>
+<body>
+
+<canvas id="rain"></canvas>
+
+<div class="app">
+
+  <!-- HEADER -->
+  <header>
+    <div class="logo-block">
+      <div class="logo">NEXUS-9</div>
+      <span class="sub">▸ IMAGE PROCESSING UNIT — WALLACE CORP</span>
+    </div>
+    <div class="header-meta">
+      <div><span class="live">AZURE STATIC WEB APP</span></div>
+      <div>CLIENT-SIDE PROCESSING</div>
+      <div>LOS ANGELES // 2049</div>
+    </div>
+  </header>
+
+  <!-- TITLE -->
+  <div class="page-title">
+    <span class="eyebrow">▸ OPERATION: DOCUMENT SYNTHESIS</span>
+    <h1>IMAGE <span>TO PDF</span><br>CONVERTER</h1>
+    <p class="desc">Upload images. Configure. Generate PDF. All processing happens locally in your browser — zero data leaves your device.</p>
+  </div>
+
+  <!-- STEPS -->
+  <div class="steps">
+    <div class="step active" id="step1">
+      <span class="step-num">01 //</span>
+      <span class="step-label">UPLOAD IMAGES</span>
+    </div>
+    <div class="step" id="step2">
+      <span class="step-num">02 //</span>
+      <span class="step-label">CONFIGURE</span>
+    </div>
+    <div class="step" id="step3">
+      <span class="step-num">03 //</span>
+      <span class="step-label">SYNTHESIZE PDF</span>
+    </div>
+    <div class="step" id="step4">
+      <span class="step-num">04 //</span>
+      <span class="step-label">DOWNLOAD</span>
+    </div>
+  </div>
+
+  <!-- DROP ZONE -->
+  <div class="dropzone" id="dropzone">
+    <span class="drop-icon">🖼️</span>
+    <div class="drop-title">DROP IMAGES HERE</div>
+    <div class="drop-subtitle">DRAG & DROP OR CLICK TO SELECT FILES</div>
+    <button class="drop-btn" onclick="document.getElementById('file-input').click()">▸ SELECT FILES</button>
+    <div class="drop-formats">SUPPORTED: JPG · PNG · WEBP · GIF · BMP · TIFF</div>
+    <input type="file" id="file-input" multiple accept="image/*">
+  </div>
+
+  <!-- PREVIEW SECTION -->
+  <div id="preview-section">
+    <div class="preview-header">
+      <span class="preview-title">LOADED IMAGES</span>
+      <span class="preview-count" id="img-count">0 IMAGES</span>
+    </div>
+    <div class="preview-grid" id="preview-grid"></div>
+
+    <!-- OPTIONS -->
+    <div class="options-panel">
+      <div class="options-title">SYNTHESIS PARAMETERS</div>
+      <div class="options-grid">
+        <div class="option-group">
+          <label>Page Size</label>
+          <select id="opt-size">
+            <option value="a4">A4 — 210 × 297mm</option>
+            <option value="letter">LETTER — 8.5 × 11in</option>
+            <option value="a3">A3 — 297 × 420mm</option>
+            <option value="a5">A5 — 148 × 210mm</option>
+          </select>
+        </div>
+        <div class="option-group">
+          <label>Orientation</label>
+          <select id="opt-orient">
+            <option value="portrait">PORTRAIT</option>
+            <option value="landscape">LANDSCAPE</option>
+          </select>
+        </div>
+        <div class="option-group">
+          <label>Image Fit</label>
+          <select id="opt-fit">
+            <option value="contain">CONTAIN — fit within page</option>
+            <option value="fill">FILL — stretch to page</option>
+            <option value="cover">COVER — fill and crop</option>
+          </select>
+        </div>
+        <div class="option-group">
+          <label>Output Filename</label>
+          <input type="text" id="opt-filename" value="NEXUS-DOCUMENT-2049" placeholder="filename">
+        </div>
+      </div>
+      <div class="toggle-row">
+        <span class="toggle-label">One Image Per Page</span>
+        <div class="toggle on" id="toggle-oneper" onclick="this.classList.toggle('on')">
+          <div class="toggle-knob"></div>
+        </div>
+      </div>
+      <div class="toggle-row">
+        <span class="toggle-label">Add Page Margins</span>
+        <div class="toggle on" id="toggle-margins" onclick="this.classList.toggle('on')">
+          <div class="toggle-knob"></div>
+        </div>
+      </div>
+    </div>
+
+    <button class="convert-btn" id="convert-btn" onclick="generatePDF()">
+      ▸ SYNTHESIZE PDF
+    </button>
+  </div>
+
+  <!-- PROGRESS -->
+  <div id="progress-section">
+    <div class="progress-box">
+      <div class="progress-label">
+        <span>SYNTHESIZING DOCUMENT</span>
+        <span id="progress-pct">0%</span>
+      </div>
+      <div class="progress-bar-bg">
+        <div class="progress-bar-fill" id="progress-bar"></div>
+      </div>
+      <div class="progress-log" id="progress-log"></div>
+    </div>
+  </div>
+
+  <!-- SUCCESS -->
+  <div id="success-section">
+    <div class="success-box">
+      <span class="success-icon">✅</span>
+      <div class="success-title">SYNTHESIS COMPLETE</div>
+      <div class="success-sub" id="success-meta">PDF READY FOR DOWNLOAD</div>
+      <a href="#" class="dl-btn" id="download-link">⬇ DOWNLOAD PDF</a>
+      <button class="reset-btn" onclick="resetApp()">◈ PROCESS NEW IMAGES</button>
+    </div>
+  </div>
+
+  <footer>
+    <span>NEXUS-9 IMAGE PROCESSOR — WALLACE CORP © 2049</span>
+    <span class="azure-tag">⬡ HOSTED ON AZURE STATIC WEB APPS — FREE TIER</span>
+    <span>CLIENT-SIDE ONLY — NO DATA UPLOADED</span>
+  </footer>
+
+</div>
+
+<script>
+// ─── RAIN ───
+const canvas = document.getElementById('rain');
+const ctx = canvas.getContext('2d');
+canvas.width = window.innerWidth;
+canvas.height = window.innerHeight;
+window.addEventListener('resize', () => { canvas.width=window.innerWidth; canvas.height=window.innerHeight; initDrops(); });
+const CHAR_W = 16;
+let drops = [];
+function initDrops() {
+  drops = [];
+  for(let i=0;i<Math.floor(canvas.width/CHAR_W);i++) drops.push(Math.random()*-canvas.height);
+}
+initDrops();
+const chars='田由甲申0123456789ABCDEF上下左右';
+function rain() {
+  ctx.fillStyle='rgba(3,3,3,0.06)';
+  ctx.fillRect(0,0,canvas.width,canvas.height);
+  const cols=Math.floor(canvas.width/CHAR_W);
+  for(let i=0;i<cols;i++){
+    ctx.fillStyle='rgba(245,166,35,0.85)';
+    ctx.font='12px Share Tech Mono,monospace';
+    ctx.fillText(chars[Math.floor(Math.random()*chars.length)],i*CHAR_W,drops[i]);
+    drops[i]+=CHAR_W;
+    if(drops[i]>canvas.height&&Math.random()>0.975) drops[i]=0;
+  }
+}
+setInterval(rain,60);
+
+// ─── FILE HANDLING ───
+let images = []; // {file, url, name}
+
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('file-input');
+
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag-over'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag-over'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('drag-over');
+  handleFiles(Array.from(e.dataTransfer.files));
+});
+dropzone.addEventListener('click', e => {
+  if(e.target.classList.contains('drop-btn') || e.currentTarget === e.target || e.target.classList.contains('drop-title') || e.target.classList.contains('drop-subtitle') || e.target.classList.contains('drop-icon') || e.target.classList.contains('drop-formats')) {
+    fileInput.click();
+  }
+});
+fileInput.addEventListener('change', () => handleFiles(Array.from(fileInput.files)));
+
+function handleFiles(files) {
+  const imgFiles = files.filter(f => f.type.startsWith('image/'));
+  if(!imgFiles.length) return;
+  
+  imgFiles.forEach(f => {
+    const url = URL.createObjectURL(f);
+    images.push({ file: f, url, name: f.name });
+  });
+  renderPreview();
+}
+
+function renderPreview() {
+  if(!images.length) {
+    document.getElementById('preview-section').style.display = 'none';
+    document.getElementById('step1').classList.add('active');
+    document.getElementById('step2').classList.remove('active');
+    return;
+  }
+  
+  document.getElementById('preview-section').style.display = 'block';
+  document.getElementById('step1').classList.remove('active');
+  document.getElementById('step1').classList.add('done');
+  document.getElementById('step2').classList.add('active');
+  document.getElementById('img-count').textContent = images.length + ' IMAGE' + (images.length !== 1 ? 'S' : '') + ' LOADED';
+  
+  const grid = document.getElementById('preview-grid');
+  grid.innerHTML = '';
+  
+  images.forEach((img, i) => {
+    const item = document.createElement('div');
+    item.className = 'preview-item';
+    item.innerHTML = `
+      <img src="${img.url}" alt="${img.name}">
+      <button class="remove-btn" onclick="removeImage(${i})">✕</button>
+      <div class="img-num">IMG_${String(i+1).padStart(3,'0')}</div>
+    `;
+    grid.appendChild(item);
+  });
+  
+  // Add more button
+  const addBtn = document.createElement('button');
+  addBtn.className = 'add-more-btn';
+  addBtn.innerHTML = '<span class="plus">+</span>ADD MORE';
+  addBtn.onclick = () => fileInput.click();
+  grid.appendChild(addBtn);
+}
+
+function removeImage(idx) {
+  URL.revokeObjectURL(images[idx].url);
+  images.splice(idx, 1);
+  renderPreview();
+  if(!images.length) {
+    document.getElementById('step1').classList.remove('done');
+    document.getElementById('step1').classList.add('active');
+    document.getElementById('step2').classList.remove('active');
+  }
+}
+
+// ─── PDF GENERATION ───
+async function generatePDF() {
+  if(!images.length) return;
+  
+  const btn = document.getElementById('convert-btn');
+  btn.disabled = true;
+  
+  document.getElementById('step2').classList.add('done');
+  document.getElementById('step2').classList.remove('active');
+  document.getElementById('step3').classList.add('active');
+  document.getElementById('progress-section').style.display = 'block';
+  document.getElementById('success-section').style.display = 'none';
+  
+  const size = document.getElementById('opt-size').value;
+  const orient = document.getElementById('opt-orient').value;
+  const fit = document.getElementById('opt-fit').value;
+  const filename = (document.getElementById('opt-filename').value.trim() || 'NEXUS-DOCUMENT-2049');
+  const margins = document.getElementById('toggle-margins').classList.contains('on');
+  
+  const { jsPDF } = window.jspdf;
+  const doc = new jsPDF({ orientation: orient, unit: 'mm', format: size });
+  
+  const pageW = doc.internal.pageSize.getWidth();
+  const pageH = doc.internal.pageSize.getHeight();
+  const margin = margins ? 10 : 0;
+  const availW = pageW - margin * 2;
+  const availH = pageH - margin * 2;
+  
+  log('info', `▸ INITIALIZING // SIZE: ${size.toUpperCase()} // ${orient.toUpperCase()}`);
+  log('info', `▸ IMAGES TO PROCESS: ${images.length}`);
+  
+  for(let i = 0; i < images.length; i++) {
+    setProgress(Math.round((i / images.length) * 90));
+    log('ok', `✓ PROCESSING IMG_${String(i+1).padStart(3,'0')}: ${images[i].name}`);
+    
+    if(i > 0) doc.addPage();
+    
+    await new Promise(resolve => {
+      const img = new Image();
+      img.onload = () => {
+        let x = margin, y = margin, w = availW, h = availH;
+        
+        const imgRatio = img.width / img.height;
+        const pageRatio = availW / availH;
+        
+        if(fit === 'contain') {
+          if(imgRatio > pageRatio) {
+            w = availW;
+            h = w / imgRatio;
+            y = margin + (availH - h) / 2;
+          } else {
+            h = availH;
+            w = h * imgRatio;
+            x = margin + (availW - w) / 2;
+          }
+        } else if(fit === 'fill') {
+          w = availW; h = availH;
+        }
+        // cover: use full available area (jsPDF clips)
+        
+        try {
+          const fmt = images[i].file.type === 'image/png' ? 'PNG' : 'JPEG';
+          doc.addImage(img, fmt, x, y, w, h);
+        } catch(e) {
+          // fallback
+          doc.addImage(img, 'JPEG', x, y, w, h);
+        }
+        resolve();
+      };
+      img.src = images[i].url;
+    });
+    
+    await new Promise(r => setTimeout(r, 30)); // allow UI update
+  }
+  
+  setProgress(95);
+  log('info', '▸ COMPILING OUTPUT DOCUMENT...');
+  await new Promise(r => setTimeout(r, 200));
+  
+  const pdfBlob = doc.output('blob');
+  const pdfUrl = URL.createObjectURL(pdfBlob);
+  const pdfSizeKB = Math.round(pdfBlob.size / 1024);
+  
+  setProgress(100);
+  log('ok', `✓ SYNTHESIS COMPLETE // ${pdfSizeKB} KB // ${images.length} PAGE${images.length > 1 ? 'S' : ''}`);
+  
+  // Setup download
+  const dlLink = document.getElementById('download-link');
+  dlLink.href = pdfUrl;
+  dlLink.download = filename.endsWith('.pdf') ? filename : filename + '.pdf';
+  document.getElementById('success-meta').textContent = 
+    `${images.length} PAGE${images.length>1?'S':''} // ${pdfSizeKB} KB // ${filename}.pdf`;
+  
+  document.getElementById('step3').classList.add('done');
+  document.getElementById('step3').classList.remove('active');
+  document.getElementById('step4').classList.add('active');
+  document.getElementById('success-section').style.display = 'block';
+  
+  btn.disabled = false;
+}
+
+function setProgress(pct) {
+  document.getElementById('progress-bar').style.width = pct + '%';
+  document.getElementById('progress-pct').textContent = pct + '%';
+}
+
+function log(type, text) {
+  const logEl = document.getElementById('progress-log');
+  const line = document.createElement('span');
+  line.className = 'log-line ' + type;
+  line.textContent = text;
+  logEl.appendChild(line);
+  logEl.scrollTop = logEl.scrollHeight;
+}
+
+function resetApp() {
+  images.forEach(img => URL.revokeObjectURL(img.url));
+  images = [];
+  document.getElementById('preview-section').style.display = 'none';
+  document.getElementById('progress-section').style.display = 'none';
+  document.getElementById('success-section').style.display = 'none';
+  document.getElementById('progress-log').innerHTML = '';
+  setProgress(0);
+  document.getElementById('file-input').value = '';
+  ['step1','step2','step3','step4'].forEach(s => {
+    document.getElementById(s).classList.remove('active','done');
+  });
+  document.getElementById('step1').classList.add('active');
+}
+</script>
+</body>
+</html>
